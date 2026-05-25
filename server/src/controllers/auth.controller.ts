@@ -10,7 +10,8 @@ import { AuthRequest } from '../types';
 const COOKIE_OPTS = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
+  // SameSite=None required for cross-domain cookies (Vercel frontend → Railway backend)
+  sameSite: (process.env.NODE_ENV === 'production' ? 'none' : 'lax') as 'none' | 'lax',
 };
 
 const registerSchema = z.object({
