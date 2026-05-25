@@ -1,0 +1,289 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+
+enum ConsultMode {
+  AUDIO
+  VIDEO
+  CHAT
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+model User {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  password           String
+  role               Role     @default(PATIENT)
+  mustChangePassword Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  patient            Patient?
+  doctor             Doctor?
+  admin              Admin?
+
+  @@index([email])
+}
+
+model Patient {
+  id            String           @id @default(cuid())
+  userId        String           @unique
+  user          User             @relation(fields: [userId], references: [id])
+  firstName     String
+  lastName      String
+  dateOfBirth   DateTime
+  gender        String
+  phone         String
+  address       String?
+  bloodGroup    String?
+  allergies     String?
+  preferredMode ConsultMode      @default(CHAT)
+  avatar        String?
+  bookings      Booking[]
+  prescriptions Prescription[]
+  reminders     RefillReminder[]
+  subscription  Subscription?
+  orders        Order[]
+
+  @@index([userId])
+}
+
+model Doctor {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  user               User               @relation(fields: [userId], references: [id])
+  firstName          String
+  lastName           String
+  specialty          String
+  licenseNumber      String             @unique
+  phone              String
+  bio                String?
+  avatar             String?
+  consultationFee    Float
+  rating             Float              @default(0)
+  totalConsultations Int                @default(0)
+  availability       Availability[]
+  bookings           Booking[]
+  prescriptions      Prescription[]
+  notes              ConsultationNote[]
+  earnings           Earning[]
+  articles           HealthArticle[]
+  isVerified         Boolean            @default(false)
+  isActive           Boolean            @default(true)
+
+  @@index([userId])
+  @@index([specialty])
+}
+
+model Admin {
+  id        String @id @default(cuid())
+  userId    String @unique
+  user      User   @relation(fields: [userId], references: [id])
+  firstName String
+  lastName  String
+}
+
+model Booking {
+  id              String             @id @default(cuid())
+  patientId       String
+  patient         Patient            @relation(fields: [patientId], references: [id])
+  doctorId        String
+  doctor          Doctor             @relation(fields: [doctorId], references: [id])
+  scheduledAt     DateTime
+  mode            ConsultMode
+  status          BookingStatus      @default(PENDING)
+  paymentStatus   PaymentStatus      @default(PENDING)
+  stripePaymentId String?
+  amount          Float
+  reason          String?
+  notes           ConsultationNote[]
+  prescription    Prescription?
+  earning         Earning?
+  createdAt       DateTime           @default(now())
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model ConsultationNote {
+  id        String   @id @default(cuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  doctorId  String
+  doctor    Doctor   @relation(fields: [doctorId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([bookingId])
+  @@index([doctorId])
+}
+
+model Prescription {
+  id           String   @id @default(cuid())
+  bookingId    String   @unique
+  booking      Booking  @relation(fields: [bookingId], references: [id])
+  patientId    String
+  patient      Patient  @relation(fields: [patientId], references: [id])
+  doctorId     String
+  doctor       Doctor   @relation(fields: [doctorId], references: [id])
+  medications  Json
+  instructions String?
+  fileUrl      String?
+  createdAt    DateTime @default(now())
+
+  @@index([patientId])
+  @@index([doctorId])
+}
+
+model RefillReminder {
+  id             String   @id @default(cuid())
+  patientId      String
+  patient        Patient  @relation(fields: [patientId], references: [id])
+  medicationName String
+  refillDate     DateTime
+  notes          String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  @@index([patientId])
+  @@index([refillDate])
+}
+
+model Availability {
+  id           String @id @default(cuid())
+  doctorId     String
+  doctor       Doctor @relation(fields: [doctorId], references: [id])
+  dayOfWeek    Int
+  startTime    String
+  endTime      String
+  slotDuration Int    @default(30)
+
+  @@unique([doctorId, dayOfWeek])
+  @@index([doctorId])
+}
+
+model SubscriptionPlan {
+  id            String         @id @default(cuid())
+  name          String
+  price         Float
+  interval      String
+  features      Json
+  stripePriceId String
+  isActive      Boolean        @default(true)
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id               String           @id @default(cuid())
+  patientId        String           @unique
+  patient          Patient          @relation(fields: [patientId], references: [id])
+  planId           String
+  plan             SubscriptionPlan @relation(fields: [planId], references: [id])
+  stripeSubId      String
+  status           String
+  currentPeriodEnd DateTime
+  createdAt        DateTime         @default(now())
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  name        String
+  description String
+  price       Float
+  stock       Int         @default(0)
+  category    String
+  images      String[]
+  isActive    Boolean     @default(true)
+  orders      OrderItem[]
+
+  @@index([category])
+  @@index([isActive])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  patientId       String
+  patient         Patient     @relation(fields: [patientId], references: [id])
+  items           OrderItem[]
+  total           Float
+  stripePaymentId String?
+  status          String      @default("pending")
+  shippingAddress String
+  createdAt       DateTime    @default(now())
+
+  @@index([patientId])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     Float
+}
+
+model HealthArticle {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  content     String
+  excerpt     String
+  category    String
+  tags        String[]
+  coverImage  String?
+  doctorId    String?
+  doctor      Doctor?  @relation(fields: [doctorId], references: [id])
+  authorName  String
+  isPublished Boolean  @default(false)
+  status      String   @default("draft")
+  views       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@index([isPublished])
+  @@index([status])
+}
+
+model Earning {
+  id          String   @id @default(cuid())
+  doctorId    String
+  doctor      Doctor   @relation(fields: [doctorId], references: [id])
+  bookingId   String   @unique
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  amount      Float
+  platformFee Float
+  netAmount   Float
+  createdAt   DateTime @default(now())
+
+  @@index([doctorId])
+  @@index([createdAt])
+}

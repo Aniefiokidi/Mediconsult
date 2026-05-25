@@ -1,0 +1,18 @@
+import jwt from 'jsonwebtoken';
+import { TokenPayload } from '../types';
+
+export const signAccessToken = (payload: TokenPayload): string => {
+  return jwt.sign(payload, process.env.JWT_ACCESS_SECRET as string, { expiresIn: '15m' });
+};
+
+export const signRefreshToken = (payload: TokenPayload): string => {
+  return jwt.sign(payload, process.env.JWT_REFRESH_SECRET as string, { expiresIn: '7d' });
+};
+
+export const verifyAccessToken = (token: string): TokenPayload => {
+  return jwt.verify(token, process.env.JWT_ACCESS_SECRET as string) as TokenPayload;
+};
+
+export const verifyRefreshToken = (token: string): TokenPayload => {
+  return jwt.verify(token, process.env.JWT_REFRESH_SECRET as string) as TokenPayload;
+};
